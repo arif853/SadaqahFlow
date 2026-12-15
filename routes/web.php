@@ -111,6 +111,8 @@ Route::middleware('auth')->group(function () {
 
     //Reports Routes
     Route::get('/reports/user-wise-report', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/kolyan', [ReportController::class, 'kolyanReport'])->name('reports.kolyan');
+    Route::get('/reports/kolyan/pdf', [ReportController::class, 'kolyanReportPdf'])->name('reports.kolyan.pdf');
     // AJAX preview route (GET) to fetch khedmots as JSON for preview
     Route::get('/reports/user-wise-report/fetchKhedmot', [ReportController::class, 'fetchKhedmot'])->name('reports.user-wise-report.fetch');
     // Download route (POST) to generate PDF

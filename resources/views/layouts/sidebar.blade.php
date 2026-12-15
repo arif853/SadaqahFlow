@@ -106,7 +106,7 @@
             </li>
             @endcan
 
-            @can('view report')
+            @canany(['view report', 'view kollyan'])
             <li class="menu-item {{ request()->routeIs('reports.*') ? 'active' : '' }}">
                 <a href="javascript:void(0);">
                     <div class="icon-item">
@@ -116,8 +116,12 @@
                     <i class="fa fa-angle-down"></i>
                 </a>
                 <ul class="submenu-list">
-                    <li class="{{ request()->routeIs('reports.*') ? 'active' : '' }}"><a href="{{route('reports.index')}}">কর্মী রিপোর্ট</a></li>
-
+                    @can('view report')
+                    <li class="{{ request()->routeIs('reports.index') ? 'active' : '' }}"><a href="{{ route('reports.index') }}">কর্মী রিপোর্ট</a></li>
+                    @endcan
+                    @can('view kollyan')
+                    <li class="{{ request()->routeIs('reports.kolyan*') ? 'active' : '' }}"><a href="{{ route('reports.kolyan') }}">কল্যাণ রিপোর্ট</a></li>
+                    @endcan
                 </ul>
             </li>
             @endcan
