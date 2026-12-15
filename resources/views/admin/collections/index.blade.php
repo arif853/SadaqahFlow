@@ -84,6 +84,20 @@
 
 @php
     $memberOptions = $members;
+    $monthNames = [
+        '01' => 'January',
+        '02' => 'February',
+        '03' => 'March',
+        '04' => 'April',
+        '05' => 'May',
+        '06' => 'June',
+        '07' => 'July',
+        '08' => 'August',
+        '09' => 'September',
+        '10' => 'October',
+        '11' => 'November',
+        '12' => 'December',
+    ];
 @endphp
 
 <!-- Add Modal -->
@@ -102,15 +116,29 @@
                         <select name="member_id" id="addMember" class="form-control">
                             <option value="">জাকের নাম নির্বাচন করুন</option>
                             @foreach ($memberOptions as $member)
-                                <option value="{{$member->id}}">{{$member->name}} {{$member->nickName ? '('.$member->nickName.')' : ''}} - {{$member->kollan_id}}</option>
+                                <option value="{{$member->id}}" data-kollan-khedmot="{{ $member->kollan_khedmot ?? 0 }}">{{$member->name}} {{$member->nickName ? '('.$member->nickName.')' : ''}} - {{$member->kollan_id}}</option>
                             @endforeach
                         </select>
+                    </div>
+                    @if ($config['type'] === 'kalyan')
+                        <div id="memberKollanKhedmot" class="alert alert-info py-2 mt-2" role="status" style="display: none;">
+                            প্রোফাইলের কল্যাণ খেদমত: ৳<strong id="memberKollanKhedmotAmount">0</strong>
+                        </div>
+                    @endif
+                    <div class="form-group">
+                        <label class="form-lable">মাস নির্বাচন <span class="text-danger">*</span></label>
+                        <select class="form-control" name="months[]" multiple size="5" required aria-label="এক বা একাধিক মাস নির্বাচন করুন">
+                            @foreach ($monthNames as $monthNumber => $monthName)
+                                <option value="{{ now()->format('Y') }}-{{ $monthNumber }}" data-month="{{ $monthNumber }}" {{ $monthNumber === now()->format('m') ? 'selected' : '' }}>{{ $monthName }}</option>
+                            @endforeach
+                        </select>
+                        <small class="form-text text-muted">একাধিক মাস নির্বাচন করতে Ctrl (Windows) বা Command (Mac) চেপে নির্বাচন করুন।</small>
                     </div>
                     <div class="row">
                         <div class="col-6">
                             <div class="form-group">
-                                <label class="form-lable">মাস <span class="text-danger">*</span></label>
-                                <input class="form-control" type="month" name="month" value="{{ now()->format('Y-m') }}">
+                                <label class="form-lable">বছর <span class="text-danger">*</span></label>
+                                <input class="form-control" type="number" name="month_year" min="1" max="9999" step="1" value="{{ now()->format('Y') }}" required>
                             </div>
                         </div>
                         <div class="col-6">
@@ -121,8 +149,9 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label class="form-lable">{{ $config['title'] }} পরিমাণ <span class="text-danger">*</span></label>
-                        <input class="form-control" type="number" name="{{ $config['amountField'] }}" min="0" value="0">
+                        <label class="form-lable">মোট {{ $config['title'] }} পরিমাণ <span class="text-danger">*</span></label>
+                        <input class="form-control" type="number" name="{{ $config['amountField'] }}" min="0" max="99999999.99" step="0.01" value="0">
+                        <small class="form-text text-muted">মোট পরিমাণ নির্বাচিত মাসগুলোতে সমানভাবে ভাগ হবে।</small>
                     </div>
                     <div class="form-group">
                         <label class="form-lable">মন্তব্য</label>
@@ -153,7 +182,7 @@
                     <div class="row">
                         <div class="col-6">
                             <div class="form-group">
-                                <label class="form-lable">মাস <span class="text-danger">*</span></label>
+                                <label class="form-lable">মাস / বছর <span class="text-danger">*</span></label>
                                 <input class="form-control" type="month" name="month">
                             </div>
                         </div>
@@ -166,7 +195,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-lable">{{ $config['title'] }} পরিমাণ <span class="text-danger">*</span></label>
-                        <input class="form-control" type="number" name="{{ $config['amountField'] }}" min="0" value="0">
+                        <input class="form-control" type="number" name="{{ $config['amountField'] }}" min="0" max="99999999.99" step="0.01" value="0">
                     </div>
                     <div class="form-group">
                         <label class="form-lable">মন্তব্য</label>
@@ -232,6 +261,28 @@
             $('#summaryCount').text(summary.total);
             $('#summaryAmount').text(summary.amount);
             $('#collectionSummary').show();
+        }
+        function syncSelectedMonths($form) {
+            const year = $form.find('input[name="month_year"]').val();
+            if (!year) return;
+
+            const formattedYear = String(year).padStart(4, '0');
+            $form.find('select[name="months[]"] option').each(function () {
+                this.value = formattedYear + '-' + this.dataset.month;
+            });
+        }
+
+        function updateMemberKollanKhedmot() {
+            const $summary = $('#memberKollanKhedmot');
+            if (!$summary.length) return;
+            if (!$('#addMember').val()) {
+                $summary.hide();
+                return;
+            }
+
+            const amount = Number($('#addMember option:selected').attr('data-kollan-khedmot')) || 0;
+            $('#memberKollanKhedmotAmount').text(amount.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+            $summary.show();
         }
 
         function createCard(rec, index) {
@@ -333,20 +384,30 @@
         $('#addModal').on('shown.bs.modal', function () {
             $('#addMember').select2({ dropdownParent: $('#addModal'), width: '100%', placeholder: 'জাকের নাম নির্বাচন করুন' });
         });
+        $(document).on('change', '#addForm input[name="month_year"]', function () {
+            syncSelectedMonths($('#addForm'));
+        });
+        $(document).on('change', '#addMember', updateMemberKollanKhedmot);
         $(document).on('submit', '#addForm', function (e) {
             e.preventDefault();
             const $form = $(this);
+            syncSelectedMonths($form);
             const $btn = $form.find('button[type="submit"]');
             $btn.prop('disabled', true);
             $.ajax({
                 url: $form.attr('action'), type: 'POST', data: new FormData(this),
                 processData: false, contentType: false, dataType: 'json',
                 success: function (response) {
-                    if (response.record) {
-                        $('#collectionList').prepend(createCard(response.record, 0));
+                    const records = response.records || (response.record ? [response.record] : []);
+                    if (records.length) {
+                        records.slice().reverse().forEach(function (record) {
+                            $('#collectionList').prepend(createCard(record, 0));
+                        });
                         renumber();
-                        summary.total += 1;
-                        summary.amount += Number(response.record[CFG.amountField]) || 0;
+                        summary.total += records.length;
+                        summary.amount = Number((summary.amount + records.reduce(function (total, record) {
+                            return total + (Number(record[CFG.amountField]) || 0);
+                        }, 0)).toFixed(2));
                         renderSummary();
                         $('#collectionEmpty').hide();
                     }
@@ -368,8 +429,9 @@
             $.ajax({
                 url: `/khedmots/${id}/edit`, type: 'GET', dataType: 'json',
                 success: function (r) {
-                    $('#editForm').attr('action', CFG.updateBase + '/' + id);
-                    $('#editForm input[name="month"]').val(r.month);
+                    const $form = $('#editForm');
+                    $form.attr('action', CFG.updateBase + '/' + id);
+                    $form.find('input[name="month"]').val(r.month);
                     $('#editForm input[name="date"]').val(r.date);
                     $('#editForm input[name="' + CFG.amountField + '"]').val(r[CFG.amountField]);
                     $('#editForm textarea[name="comment"]').val(r.comment);

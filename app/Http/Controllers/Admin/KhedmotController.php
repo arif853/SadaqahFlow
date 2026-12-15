@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Member;
 use App\Models\Khedmot;
 use App\Models\ProgramType;
+use App\Support\MonthlyAmountAllocator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
@@ -372,55 +373,82 @@ class KhedmotController extends Controller
 
         try {
             DB::beginTransaction();
-            $request->validate([
+            if (!$request->has('months') && $request->filled('month')) {
+                $request->merge(['months' => [$request->input('month')]]);
+            }
+
+            $validated = $request->validate([
                 'date' => 'required|date',
-                'month' => 'required|string|max:7',
+                'months' => 'required|array|min:1|max:12',
+                'months.*' => 'required|date_format:Y-m|distinct',
                 'member_id' => 'required|exists:members,id',
-                $amountField => 'required|numeric|min:0',
+                $amountField => 'required|numeric|min:0|max:99999999.99',
             ], [
                 'date.required' => 'তারিখ প্রয়োজন',
-                'month.required' => 'মাস প্রয়োজন',
+                'months.required' => 'অন্তত একটি মাস নির্বাচন করুন',
+                'months.array' => 'মাস নির্বাচন সঠিক নয়',
+                'months.min' => 'অন্তত একটি মাস নির্বাচন করুন',
+                'months.max' => 'একবারে সর্বোচ্চ ১২টি মাস নির্বাচন করা যাবে',
+                'months.*.date_format' => 'মাসের ফরম্যাট সঠিক নয়',
+                'months.*.distinct' => 'একই মাস একাধিকবার নির্বাচন করা যাবে না',
                 'member_id.required' => 'জাকের নির্বাচন করা প্রয়োজন',
                 'member_id.exists' => 'জাকের খুঁজে পাওয়া যায়নি',
                 $amountField.'.required' => $label.' পরিমাণ প্রয়োজন',
                 $amountField.'.numeric' => $label.' পরিমাণ সংখ্যা হতে হবে',
-                $amountField.'.min' => $label.' পরিমাণ ০ এর চেয়ে বেশি হতে হবে',
+                $amountField.'.min' => $label.' পরিমাণ ০ বা তার বেশি হতে হবে',
+                $amountField.'.max' => $label.' পরিমাণ সর্বোচ্চ ৯৯,৯৯৯,৯৯৯.৯৯ হতে পারে',
             ]);
 
-            $this->authorizeMember($request->member_id);
+            $this->authorizeMember($validated['member_id']);
 
-            // Guard against collecting the same month twice for one member.
-            $duplicate = Khedmot::where('type', $type)
-                ->where('member_id', $request->member_id)
-                ->where('month', $request->month)
+            $duplicateMonths = Khedmot::where('type', $type)
+                ->where('member_id', $validated['member_id'])
+                ->whereIn('month', $validated['months'])
                 ->where('is_collected', false)
-                ->exists();
-            if ($duplicate) {
+                ->pluck('month')
+                ->unique()
+                ->all();
+            if ($duplicateMonths) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'month' => 'এই মাসের '.$label.' ইতিমধ্যে সংগ্রহ করা হয়েছে।',
+                    'months' => 'এই মাসগুলোর মধ্যে '.$label.' ইতিমধ্যে সংগ্রহ করা হয়েছে: '.implode(', ', $duplicateMonths).'।',
                 ]);
             }
 
-            $khedmot = Khedmot::create([
-                'date' => $request->date,
-                'month' => $request->month,
-                'type' => $type,
-                'member_id' => $request->member_id,
-                $amountField => $request->input($amountField),
-                'comment' => $request->comment,
-                'user_id' => auth()->id(),
-                'is_collected' => false,
-            ]);
+            $formattedTotal = number_format((float) $validated[$amountField], 2, '.', '');
+            [$wholeAmount, $fractionalAmount] = explode('.', $formattedTotal);
+            $totalCents = ((int) $wholeAmount * 100) + (int) $fractionalAmount;
+            $monthlyAmounts = MonthlyAmountAllocator::split($totalCents, count($validated['months']));
+
+            $khedmots = [];
+            foreach ($validated['months'] as $index => $month) {
+                $khedmots[] = Khedmot::create([
+                    'date' => $validated['date'],
+                    'month' => $month,
+                    'type' => $type,
+                    'member_id' => $validated['member_id'],
+                    $amountField => number_format($monthlyAmounts[$index] / 100, 2, '.', ''),
+                    'comment' => $request->comment,
+                    'user_id' => auth()->id(),
+                    'is_collected' => false,
+                ]);
+            }
 
             DB::commit();
 
-            $this->notifyAdmins($khedmot, $label, (float) $request->input($amountField));
+            foreach ($khedmots as $khedmot) {
+                $this->notifyAdmins($khedmot, $label, (float) $khedmot->{$amountField});
+            }
 
             if ($request->wantsJson()) {
+                $khedmots = collect($khedmots)->map(function (Khedmot $khedmot) {
+                    return $khedmot->load('member', 'user');
+                })->values();
+
                 return response()->json([
                     'status' => 'success',
                     'message' => $label.' যোগ করা সফল হয়েছে।',
-                    'record' => $khedmot->load('member', 'user'),
+                    'record' => $khedmots->first(),
+                    'records' => $khedmots,
                 ]);
             }
 
