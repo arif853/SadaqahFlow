@@ -31,4 +31,8 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'bd_bulk_sms' => [
+        'status_url' => env('SMS_BD_BULK_SMS_STATUS_URL', 'https://api.bdbulksms.net/g_api.php'),
+    ],
+
 ];

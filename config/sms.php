@@ -70,7 +70,7 @@ return [
      | You can change sms log to true/false according to your need. Default is set to true
      |-----------------------------------------------------------------------------------------------
      */
-    'sms_log' => true,
+    'sms_log' => false, // The package includes the configured token in its request log.
 
     /*
      *-----------------------------------------------------------------------------------------------
@@ -116,7 +116,7 @@ return [
             'sender' => env('SMS_BANGLALINK_SENDER', ''),
         ],
         BDBulkSms::class => [
-            'token' => env('SMS_BD_BULK_SMS_TOKEN', '11789214708173566002845e4949f7584eabf52c70f883ed304f8'),
+            'token' => env('SMS_BD_BULK_SMS_TOKEN', ''),
         ],
         BoomCast::class => [
             'url' => env('SMS_BOOM_CAST_URL', ''),

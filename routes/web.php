@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\KhedmotController;
 use App\Http\Controllers\Admin\MembersController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\SmsBalanceController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\ProgramTypeController;
 use App\Http\Controllers\Admin\FundCollectionController;
@@ -47,6 +48,10 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['au
 
 
 Route::middleware('auth')->group(function () {
+    Route::get('/sms/balance', [SmsBalanceController::class, 'index'])->name('sms.balance');
+    Route::post('/sms/test-send', [SmsBalanceController::class, 'sendTestSms'])
+        ->name('sms.test-send')
+        ->middleware('throttle:5,1');
 
     //Members Routes
     Route::resource('members',MembersController::class);

@@ -126,6 +126,15 @@
             </li>
             @endcan
 
+            @if(auth()->user()->isAdminLevel())
+            <li class="menu-item {{ request()->routeIs('sms.balance') ? 'active' : '' }}">
+                <a href="{{ route('sms.balance') }}">
+                    <div class="icon-item"><i data-feather="bar-chart-2"></i></div>
+                    <span>SMS ব্যালেন্স</span>
+                </a>
+            </li>
+            @endif
+
         </ul>
     </div>
 </aside>
