@@ -24,6 +24,6 @@ class FundCollectionSmsMessage
             : '';
         $programName = $khedmot->program ? $khedmot->program->name : ' অন্যান্য';
 
-        return "শুকরিয়া $programName, \n$member->name, ID: $member->kollan_id, $khedmotAmount,$manotAmount টাকা হাদিয়া আপনার প্রোফাইলে জমা হয়েছে ।\n\n-বঃ স্থাঃ দক্ষিণ কুতুবখালী।";
+        return "$programName এর, \n$member->name, ID: $member->kollan_id, $khedmotAmount, $manotAmount টাকা হাদিয়া আপনার প্রোফাইলে জমা হয়েছে ।\n\n-বঃ স্থাঃ দক্ষিণ কুতুবখালী।";
     }
 }
